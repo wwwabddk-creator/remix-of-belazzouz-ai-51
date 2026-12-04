@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { z } from "zod";
+import { useNavigate } from "@tanstack/react-router";
+import { credentialsSchema } from "@/lib/auth-rules";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,14 +8,10 @@ import { Input } from "@/components/ui/input";
 import { useAppPrefs } from "@/lib/app-prefs";
 import { T } from "@/lib/i18n";
 
-const schema = z.object({
-  email: z.string().trim().email().max(255),
-  password: z.string().min(6).max(72),
-});
-
 type Mode = "in" | "up";
 
 export function AuthPanel() {
+  const navigate = useNavigate();
   const { lang } = useAppPrefs();
   const t = T[lang];
   const ar = lang === "ar";
@@ -26,23 +23,26 @@ export function AuthPanel() {
   const [loading, setLoading] = useState<"in" | "up" | "guest" | null>(null);
 
   const switchMode = (next: Mode) => {
-    if (next === mode) return;
+    if (next === mode || loading) return;
     setMode(next);
     setErr(null);
   };
 
   const submit = async () => {
+    if (loading) return;
     setErr(null);
-    const parsed = schema.safeParse({ email, password });
+    const parsed = credentialsSchema(mode).safeParse({ email, password });
     if (!parsed.success) {
-      setErr(ar ? "أدخل بريداً صحيحاّ وكلمة مرور من 6 أحرف على الأقل." : "Enter a valid email and a password of at least 6 characters.");
+      setErr(mode === "up"
+        ? ar ? "أدخل بريداً صحيحاً وكلمة مرور من 6 أحرف على الأقل." : "Enter a valid email and a password of at least 6 characters."
+        : ar ? "أدخل بريدك الإلكتروني وكلمة المرور." : "Enter your email and password.");
       return;
     }
     setLoading(mode);
+    try {
     const { data, error } = mode === "in"
       ? await supabase.auth.signInWithPassword(parsed.data)
       : await supabase.auth.signUp({ ...parsed.data, options: { emailRedirectTo: window.location.origin } });
-    setLoading(null);
     if (error) {
       const msg = error.message.toLowerCase();
       if (msg.includes("invalid login")) setErr(ar ? "البريد أو كلمة المرور غير صحيحة." : "Invalid email or password.");
@@ -54,12 +54,22 @@ export function AuthPanel() {
       return;
     }
     if (data.session) {
-      window.location.assign("/chat");
+      const { data: verified, error: verificationError } = await supabase.auth.getUser();
+      if (verificationError || !verified.user) {
+        setErr(ar ? "تعذر التحقق من الحساب. حاول تسجيل الدخول مجدداً." : "Could not verify your account. Please sign in again.");
+        return;
+      }
+      await navigate({ to: "/chat" });
       return;
     }
     setErr(ar
-      ? "تم إنشاء الحساب. افتح بريدك للتأكيد ثم سجّل الدخول."
-      : "Account created. Open your email to confirm it, then sign in.");
+      ? "لم تكتمل جلسة الدخول. حاول مجدداً؛ إذا استمرت المشكلة فإعدادات التسجيل تحتاج إلى مراجعة."
+      : "No sign-in session was created. Try again; if this persists, signup settings need attention.");
+    } catch {
+      setErr(ar ? "تعذر الاتصال بخدمة تسجيل الدخول. حاول مجدداً لاحقاً." : "Could not reach the sign-in service. Please try again later.");
+    } finally {
+      setLoading(null);
+    }
   };
 
   const guest = async () => {
@@ -76,9 +86,11 @@ export function AuthPanel() {
         {(["in", "up"] as const).map((m) => {
           const active = mode === m;
           return (
-            <button
+            <Button
               key={m}
               type="button"
+              variant="ghost"
+              disabled={loading !== null}
               aria-pressed={active}
               onClick={() => switchMode(m)}
               className={
@@ -89,15 +101,15 @@ export function AuthPanel() {
               }
             >
               {m === "in" ? (ar ? "تسجيل الدخول" : "Sign In") : (ar ? "إنشاء حساب" : "Create Account")}
-            </button>
+            </Button>
           );
         })}
       </div>
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-        <Input type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)}
+        <Input type="email" aria-label={ar ? "البريد الإلكتروني" : "Email"} autoComplete="email" required disabled={loading !== null} value={email} onChange={(e) => setEmail(e.target.value)}
           placeholder={ar ? "البريد الإلكتروني" : "Email"} className="h-12 text-base" />
         <div className="relative">
-          <Input type={showPassword ? "text" : "password"} autoComplete={mode === "in" ? "current-password" : "new-password"} required value={password} onChange={(e) => setPassword(e.target.value)}
+          <Input type={showPassword ? "text" : "password"} aria-label={ar ? "كلمة المرور" : "Password"} autoComplete={mode === "in" ? "current-password" : "new-password"} required disabled={loading !== null} value={password} onChange={(e) => setPassword(e.target.value)}
             placeholder={ar ? "كلمة المرور" : "Password"} className="h-12 pe-12 text-base" />
           <button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? (ar ? "إخفاء كلمة المرور" : "Hide password") : (ar ? "إظهار كلمة المرور" : "Show password")} aria-pressed={showPassword}
             className="absolute inset-y-0 end-1 flex w-10 items-center justify-center text-muted-foreground hover:text-foreground">

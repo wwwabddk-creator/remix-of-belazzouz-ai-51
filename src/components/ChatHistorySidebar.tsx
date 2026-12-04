@@ -146,7 +146,8 @@ export function ChatHistorySidebar({
           paragraph.append(speaker, document.createTextNode(` ${text}`));
           container.append(paragraph);
         }
-        await html2pdf().set({ margin: 12, filename: `${filename}.pdf`, html2canvas: { scale: 2 }, jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }, pagebreak: { mode: ["css", "legacy"] } }).from(container).save();
+        const options = { margin: 12, filename: `${filename}.pdf`, html2canvas: { scale: 2 }, jsPDF: { unit: "mm", format: "a4", orientation: "portrait" as const }, pagebreak: { mode: ["css", "legacy"] } };
+        await html2pdf().set(options).from(container).save();
       }
     } catch {
       toast.error(lang === "ar" ? "تعذر تصدير سجل المحادثات." : "Could not export chat history.");

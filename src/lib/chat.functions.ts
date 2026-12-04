@@ -5,6 +5,8 @@ type ChatInput = {
   lang?: "en" | "ar";
   weather?: string;
   persona?: string;
+  tone?: "formal" | "casual" | "concise" | "detailed" | "custom";
+  customTone?: string;
   mode?: "fast" | "deep" | "hybrid";
   webContext?: string;
   webConfidence?: number;

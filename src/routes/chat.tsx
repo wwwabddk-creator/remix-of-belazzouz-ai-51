@@ -244,10 +244,9 @@ function ChatPage() {
       const searchPromise = searchFn({ data: { q } }).catch(() => ({ results: [] as WebSearchResult[], summary: "" }));
       const search = await searchPromise;
       const personaWithMem = [
-        isVip ? toneInstruction(tone, customTone) : "",
         persona ? `\n\n${persona}` : "",
       ].join("").trim();
-      const iter = (await streamFn({ data: { messages: next, lang, mode, persona: personaWithMem ? personaWithMem.slice(0, 500) : undefined, webContext: search.summary || undefined, webConfidence: (search as { confidence?: number }).confidence, webProviders: (search as { providersUsed?: string[] }).providersUsed } })) as AsyncIterable<{ delta?: string }>;
+      const iter = (await streamFn({ data: { messages: next, lang, mode, tone, customTone, persona: personaWithMem ? personaWithMem.slice(0, 500) : undefined, webContext: search.summary || undefined, webConfidence: (search as { confidence?: number }).confidence, webProviders: (search as { providersUsed?: string[] }).providersUsed }, signal: abortRef.current?.signal })) as AsyncIterable<{ delta?: string }>;
       let acc = "";
       for await (const chunk of iter) {
         if (abortRef.current?.signal.aborted) break;
@@ -482,7 +481,7 @@ function ChatPage() {
             setMessageRemaining(quota.remaining);
             if (!quota.allowed) return quotaMessage(lang, user.is_anonymous === true);
             if (text.trim() && isVip) void extractMemory({ data: { message: text } }).catch(() => {});
-            const iter = (await streamFn({ data: { messages: [{ role: "user", content: text }], lang, mode: "fast", persona: isVip ? toneInstruction(tone, customTone) : undefined } })) as AsyncIterable<{ delta?: string }>;
+            const iter = (await streamFn({ data: { messages: [{ role: "user", content: text }], lang, mode: "fast", tone, customTone } })) as AsyncIterable<{ delta?: string }>;
             let acc = "";
             for await (const c of iter) acc += c?.delta || "";
             return acc || (lang === "ar" ? "نعم؟" : "Yes?");

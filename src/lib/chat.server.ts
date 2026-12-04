@@ -2,12 +2,15 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { memoryContext } from "./memory-rules";
+import { toneInstruction } from "./freemium-rules";
 
 const Input = z.object({
   messages: z.array(z.object({ role: z.enum(["user", "assistant"]), content: z.string().max(15000) })).min(1).max(200),
   lang: z.enum(["en", "ar"]).default("en"),
   weather: z.string().max(1000).optional(),
   persona: z.string().max(500).optional(),
+  tone: z.enum(["formal", "casual", "concise", "detailed", "custom"]).optional(),
+  customTone: z.string().max(200).optional(),
   mode: z.enum(["fast", "deep", "hybrid"]).default("hybrid"),
   webContext: z.string().max(4000).optional(),
   webConfidence: z.number().min(0).max(1).optional(),
@@ -62,6 +65,7 @@ export async function handleChat(request: Request, env: unknown): Promise<Respon
       .select("is_vip").eq("id", context.userId).maybeSingle();
     const isVip = profile?.is_vip === true && context.claims["is_anonymous"] !== true;
     if (isVip) {
+      if (data.tone) system += `\n\n${toneInstruction(data.tone, data.customTone ?? "")}`;
       const { data: memoryProfile } = await context.supabase.from("profiles")
         .select("user_memory").eq("id", context.userId).eq("is_vip", true).maybeSingle();
       system += memoryContext({ is_vip: true, user_memory: memoryProfile?.user_memory ?? null });

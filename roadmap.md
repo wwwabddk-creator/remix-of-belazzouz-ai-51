@@ -1,3 +1,9 @@
+# Current chat and sign-in request
+- [ ] Complete Google Gemini 2.5 Flash chat with verified VIP memory and selected response tone; awaiting Google API key.
+- [ ] Repair and verify real email/password signup, sign-in, invalid credentials and session persistence without changing the design.
+- [ ] Resolve the existing PDF export build error and verify the preview.
+- [ ] Inspect outdated Gateway models and request approval before any model migration.
+
 # VIP presentation
 - [x] Enforce 10 daily generated images per VIP account; verified concurrent requests, tenth/eleventh boundary, UTC reset, protected counter, and blocked chat flow; removed test usage.
 - [x] Upgrade only the VIP header badges and modal, add regional display prices, and verify monthly/yearly switching on mobile and desktop, including the signed-in active VIP state.
