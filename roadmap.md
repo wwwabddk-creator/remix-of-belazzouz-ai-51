@@ -1,7 +1,7 @@
 # Current chat and sign-in request
-- [ ] Complete Google Gemini 2.5 Flash chat with verified VIP memory and selected response tone; awaiting Google API key.
-- [ ] Repair and verify real email/password signup, sign-in, invalid credentials and session persistence without changing the design.
-- [ ] Resolve the existing PDF export build error and verify the preview.
+- [ ] Complete live Google Gemini chat verification: request payload, VIP memory and selected tone tests pass; blocked by Google connection owner-access permission and paused Cloud.
+- [ ] Verify signup, real credential rejection and session persistence: component repaired and rule tests pass; blocked by paused Cloud, which also prevents setting auto-confirm.
+- [x] Resolve the existing PDF export build error and verify the preview.
 - [ ] Inspect outdated Gateway models and request approval before any model migration.
 
 # VIP presentation

@@ -50,6 +50,7 @@ export function AuthPanel() {
         setMode("in");
         setErr(ar ? "هذا البريد مسجّل بالفعل. سجّل الدخول." : "This email is already registered. Please sign in.");
       }
+      else if (msg.includes("fetch") || msg.includes("network")) setErr(ar ? "خدمة تسجيل الدخول غير متاحة حالياً. حاول لاحقاً." : "The sign-in service is currently unavailable. Please try again later.");
       else setErr(error.message);
       return;
     }
