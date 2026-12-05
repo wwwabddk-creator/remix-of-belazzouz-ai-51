@@ -1,4 +1,5 @@
 # Current chat and sign-in request
+- [ ] Repair chat configuration through the registered Lovable key without UI changes; standard streaming route added, awaiting approval for the available Gemini replacement before inference wiring and live verification.
 - [ ] Complete live Google Gemini chat verification: request payload, VIP memory and selected tone tests pass; blocked by Google connection owner-access permission; Cloud is now healthy.
 - [ ] Verify signup, real credential rejection and session persistence: component repaired and rule tests pass; pending credential-mode verification and hosted auto-confirm settings; Cloud is now healthy.
 - [x] Resolve the existing PDF export build error and verify the preview.
