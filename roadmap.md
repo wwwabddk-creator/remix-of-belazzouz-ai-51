@@ -1,8 +1,9 @@
 # Current chat and sign-in request
-- [ ] Complete live Google Gemini chat verification: request payload, VIP memory and selected tone tests pass; blocked by Google connection owner-access permission and paused Cloud.
-- [ ] Verify signup, real credential rejection and session persistence: component repaired and rule tests pass; blocked by paused Cloud, which also prevents setting auto-confirm.
+- [ ] Complete live Google Gemini chat verification: request payload, VIP memory and selected tone tests pass; blocked by Google connection owner-access permission; Cloud is now healthy.
+- [ ] Verify signup, real credential rejection and session persistence: component repaired and rule tests pass; pending credential-mode verification and hosted auto-confirm settings; Cloud is now healthy.
 - [x] Resolve the existing PDF export build error and verify the preview.
-- [ ] Inspect outdated Gateway models and request approval before any model migration.
+- [x] Inspect outdated Gateway models and obtain approval for the image and memory replacements.
+- [x] Migrate approved image and memory models: 14 focused tests passed; live Sunburst generation/edit, Flare generation and Terra extraction passed; authenticated extraction saved and read back through the memory UI after reload.
 
 # VIP presentation
 - [x] Enforce 10 daily generated images per VIP account; verified concurrent requests, tenth/eleventh boundary, UTC reset, protected counter, and blocked chat flow; removed test usage.

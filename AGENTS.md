@@ -8,3 +8,4 @@
 - Validate credentials by auth mode and verify the returned account before navigating; this avoids false success and leaves credential verification to Cloud Auth.
 - Resolve VIP display prices in the browser through a tested time-zone helper; time zones are approximate presentation hints, not verified billing location or entitlement enforcement.
 - Reserve VIP image-generation quota atomically in a server-authenticated RPC before provider calls, stored separately with read-only owner access; this prevents parallel requests and browser edits from bypassing the daily cap. Count one generation request, not each fallback attempt, and reset on UTC days.
+- Keep the approved image generation/edit and memory model contracts in the shared server-only AI helper using the Gateway SDK; this prevents mismatched surfaces while preserving quota, memory ownership, and provider fallback behavior.
