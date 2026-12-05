@@ -27,6 +27,7 @@ export type Database = {
           room_id: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           attachments?: Json | null
           audio_url?: string | null
@@ -68,6 +69,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           created_by: string
@@ -90,6 +92,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -116,6 +119,7 @@ export type Database = {
           id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           audio_url?: string | null
           avatar_url?: string | null
@@ -146,6 +150,7 @@ export type Database = {
           role: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           attachments?: Json | null
           content: string
@@ -188,9 +193,10 @@ export type Database = {
           memory_revision: number
           persona: string | null
           theme_config: Json | null
-          user_memory: string | null
+          user_memory: string
           voice_pref: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -204,7 +210,7 @@ export type Database = {
           memory_revision?: number
           persona?: string | null
           theme_config?: Json | null
-          user_memory?: string | null
+          user_memory?: string
           voice_pref?: string
         }
         Update: {
@@ -220,7 +226,7 @@ export type Database = {
           memory_revision?: number
           persona?: string | null
           theme_config?: Json | null
-          user_memory?: string | null
+          user_memory?: string
           voice_pref?: string
         }
         Relationships: []
@@ -238,6 +244,7 @@ export type Database = {
           tier: Database["public"]["Enums"]["sub_tier"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           active?: boolean
           chats_quota: number
@@ -270,6 +277,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
@@ -288,6 +296,7 @@ export type Database = {
           usage_date: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           images_count?: number
           usage_date?: string
@@ -309,8 +318,8 @@ export type Database = {
         Args: { expected_revision: number; facts: string[] }
         Returns: boolean
       }
-      consume_daily_message: { Args: never; Returns: Json }
-      consume_vip_image: { Args: never; Returns: Json }
+      consume_daily_message: { Args: Record<PropertyKey, never>; Returns: Json }
+      consume_vip_image: { Args: Record<PropertyKey, never>; Returns: Json }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
