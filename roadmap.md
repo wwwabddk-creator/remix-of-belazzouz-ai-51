@@ -1,6 +1,6 @@
 # Current chat and sign-in request
-- [ ] Repair chat configuration through the registered Lovable key without UI changes; standard streaming route added, awaiting approval for the available Gemini replacement before inference wiring and live verification.
-- [ ] Complete live Google Gemini chat verification: request payload, VIP memory and selected tone tests pass; blocked by Google connection owner-access permission; Cloud is now healthy.
+- [x] Repair chat streaming through the registered Lovable key and approved Gemini 3.8 Flash without UI changes; live Gateway reply succeeded, 20 focused tests passed, browser endpoint returned 401 for unauthenticated callers, build passed.
+- [ ] Verify a signed-in chat end-to-end after Lovable Cloud finishes starting; account-session setup is currently blocked by paused/starting auth. Main chat, voice-call chat and lobby AI share the repaired endpoint; shared-room AI uses its separate existing Lovable connection and was left unchanged.
 - [ ] Verify signup, real credential rejection and session persistence: component repaired and rule tests pass; pending credential-mode verification and hosted auto-confirm settings; Cloud is now healthy.
 - [x] Resolve the existing PDF export build error and verify the preview.
 - [x] Inspect outdated Gateway models and obtain approval for the image and memory replacements.

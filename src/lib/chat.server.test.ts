@@ -1,6 +1,8 @@
 import { afterEach, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({ vip: true, anonymous: false }));
+const gateway = vi.hoisted(() => ({ stream: vi.fn() }));
+vi.mock("@lovable.dev/ai-gateway", () => ({ streamChatCompletion: gateway.stream, GatewayError: class extends Error {} }));
 vi.mock("@supabase/supabase-js", () => ({
   createClient: () => ({
     auth: { getClaims: async () => ({ data: { claims: { sub: "test-account", is_anonymous: state.anonymous } }, error: null }) },
@@ -19,31 +21,34 @@ vi.mock("@supabase/supabase-js", () => ({
 }));
 import { handleChat } from "./chat.server";
 
-afterEach(() => { vi.unstubAllGlobals(); state.vip = true; state.anonymous = false; });
+afterEach(() => { vi.unstubAllGlobals(); gateway.stream.mockReset(); state.vip = true; state.anonymous = false; });
 
-async function captureChat() {
-  let sent: { systemInstruction?: { parts: { text: string }[] }; contents?: { role: string }[] } = {};
-  let endpoint = "";
-  vi.stubGlobal("fetch", vi.fn(async (url: string, options: RequestInit) => {
-    endpoint = url;
-    sent = JSON.parse(String(options.body));
-    return new Response('data: {"candidates":[{"content":{"parts":[{"text":"Hello"}]}}]}\n\n');
-  }));
+async function captureChat(failure?: "start" | "stream") {
+  gateway.stream.mockResolvedValue((async function* () {
+    yield { choices: [{ delta: { content: "Hello" } }] };
+    if (failure === "stream") throw new Error("private provider details");
+    yield { choices: [{ delta: { content: " again" } }] };
+  })());
+  if (failure === "start") gateway.stream.mockRejectedValue(new Error("private provider details"));
   const response = await handleChat(new Request("http://localhost/api/chat", {
     method: "POST", headers: { Authorization: "Bearer test.token.signature", "Content-Type": "application/json" },
     body: JSON.stringify({ messages: [{ role: "user", content: "Continue my project" }, { role: "assistant", content: "Sure" }], tone: "custom", customTone: "Answer in Algerian Arabic" }),
-  }), { SUPABASE_URL: "https://test.invalid", SUPABASE_PUBLISHABLE_KEY: "test-only", GEMINI_API_KEY: "test-only" });
-  return { response, endpoint, system: sent.systemInstruction?.parts.map((part) => part.text).join(""), contents: sent.contents };
+  }), { SUPABASE_URL: "https://test.invalid", SUPABASE_PUBLISHABLE_KEY: "test-only" });
+  const sent = gateway.stream.mock.calls[0][0];
+  return { response, model: sent.model, system: sent.messages[0].content, contents: sent.messages.slice(1), text: await response.text() };
 }
 
-it("sends a new VIP chat to Google Gemini 2.5 Flash with saved memory and selected custom tone", async () => {
+it("streams VIP chat through Lovable without a Google key, preserving memory and custom tone", async () => {
   const result = await captureChat();
   expect(result.response.status).toBe(200);
-  expect(result.endpoint).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse");
+  expect(result.model).toBe("google/gemini-3.8-flash");
   expect(result.system).toContain("Building a bookstore");
   expect(result.system).toContain("Answer in Algerian Arabic");
   expect(result.system).toContain("Earlier bookstore conversation");
-  expect(result.contents?.map((item) => item.role)).toEqual(["user", "model"]);
+  expect(result.contents.map((item: { role: string }) => item.role)).toEqual(["user", "assistant"]);
+  expect(result.text).toContain('"text":"Hello"');
+  expect(result.text).toContain('"text":" again"');
+  expect(result.text).toContain("data: [DONE]");
 });
 
 it("does not inject VIP memory or custom tone for free accounts", async () => {
@@ -60,4 +65,20 @@ it("does not inject private memory for guest accounts", async () => {
 
 it("rejects unauthenticated callers before contacting Google", async () => {
   expect((await handleChat(new Request("http://localhost/api/chat", { method: "POST" }), {})).status).toBe(401);
+  expect(gateway.stream).not.toHaveBeenCalled();
+});
+
+it("returns a safe error when generation cannot start", async () => {
+  const result = await captureChat("start");
+  expect(result.response.status).toBe(502);
+  expect(result.text).toContain("temporarily unavailable");
+  expect(result.text).not.toContain("private provider details");
+});
+
+it("preserves partial text and emits a safe terminal error when streaming fails", async () => {
+  const result = await captureChat("stream");
+  expect(result.text).toContain('"text":"Hello"');
+  expect(result.text).toContain('"error":');
+  expect(result.text).not.toContain("private provider details");
+  expect(result.text).not.toContain("[DONE]");
 });

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { streamChatCompletion, GatewayError } from "@lovable.dev/ai-gateway";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 import { memoryContext } from "./memory-rules";
@@ -24,8 +25,7 @@ export async function handleChat(request: Request, env: unknown): Promise<Respon
   const bindings = (env ?? {}) as Record<string, string | undefined>;
   const url = bindings.SUPABASE_URL || process.env.SUPABASE_URL;
   const supabaseKey = bindings.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
-  const geminiKey = bindings.GEMINI_API_KEY || process.env.GEMINI_API_KEY;
-  if (!url || !supabaseKey || !geminiKey) return new Response("Chat service is not configured", { status: 503 });
+  if (!url || !supabaseKey) return new Response("Chat authentication is not configured", { status: 503 });
   const supabase = createClient<Database>(url, supabaseKey, {
     global: {
       headers: { Authorization: `Bearer ${token}` },
@@ -93,23 +93,42 @@ export async function handleChat(request: Request, env: unknown): Promise<Respon
     } else if (data.mode === "deep") {
       system += "\n\nMODE: DEEP THINKING. Reason carefully step by step before answering, then deliver a thorough, well-structured answer.";
     }
-    let upstream: Response;
     try {
-      upstream = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
-        signal: request.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: data.messages.map((message) => ({ role: message.role === "assistant" ? "model" : "user", parts: [{ text: message.content }] })),
-        }),
+      const upstream = await streamChatCompletion({
+        model: "google/gemini-3.8-flash",
+        messages: [{ role: "system", content: system }, ...data.messages],
+      }, { signal: request.signal });
+      const encoder = new TextEncoder();
+      // Preserve the existing browser stream contract; no presentation changes.
+      const body = new ReadableStream<Uint8Array>({
+        async start(controller) {
+          try {
+            for await (const event of upstream) {
+              for (const choice of event.choices ?? []) {
+                const text = choice.delta?.content;
+                if (typeof text === "string" && text) {
+                  controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] })}\n\n`));
+                }
+              }
+            }
+            controller.enqueue(encoder.encode("data: [DONE]\n\n"));
+          } catch (error) {
+            logChatFailure(error);
+            controller.enqueue(encoder.encode(`data: ${JSON.stringify({ error: "Chat could not complete the response. Please try again." })}\n\n`));
+          } finally {
+            controller.close();
+          }
+        },
       });
-    } catch {
-      return new Response("Could not reach Gemini", { status: 502 });
+      return new Response(body, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
+    } catch (error) {
+      logChatFailure(error);
+      return new Response("Chat is temporarily unavailable. Please try again.", { status: 502 });
     }
-    if (!upstream.ok || !upstream.body) {
-      console.error("Gemini request failed", upstream.status);
-      return new Response("Gemini could not generate a response", { status: 502 });
-    }
-    return new Response(upstream.body, { headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+function logChatFailure(error: unknown) {
+  console.error("Chat generation failed", error instanceof GatewayError
+    ? { code: error.code, status: error.httpStatus, ids: error.ids }
+    : { type: error instanceof Error ? error.name : "UnknownError" });
 }
