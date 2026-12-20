@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { credentialsSchema } from "@/lib/auth-rules";
+import { enterAsGuest } from "@/lib/guest-signin";
 import { Eye, EyeOff } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -74,11 +75,18 @@ export function AuthPanel() {
   };
 
   const guest = async () => {
+    if (loading) return;
     setErr(null); setLoading("guest");
-    const { error } = await supabase.auth.signInAnonymously();
-    setLoading(null);
-    if (error) { setErr(error.message); return; }
-    window.location.assign("/chat");
+    try {
+      await enterAsGuest(
+        () => supabase.auth.signInAnonymously(),
+        () => navigate({ to: "/chat", replace: true }),
+      );
+    } catch {
+      setErr(ar ? "تعذر الدخول كضيف حالياً. حاول مجدداً عندما تصبح الخدمة متاحة." : "Guest sign-in is temporarily unavailable. Please try again when the service is ready.");
+    } finally {
+      setLoading(null);
+    }
   };
 
   return (
