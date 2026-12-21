@@ -1,3 +1,9 @@
+# Interactive mini apps
+- [ ] Hide streaming app code behind a building card and stop per-chunk scrolling during app construction.
+- [ ] Show completed apps as live previews with optional code, phone fullscreen, close control, and browser-back handling.
+- [ ] Compact previous app code in outgoing chat history and strengthen single-file responsive app generation instructions.
+- [ ] Test app stream detection, history compaction, generation instructions, and the phone preview flow.
+
 # Current chat and sign-in request
 - [x] Repair chat streaming through the registered Lovable key and approved Gemini 3.8 Flash without UI changes; live Gateway reply succeeded, 20 focused tests passed, browser endpoint returned 401 for unauthenticated callers, build passed.
 - [ ] Verify a signed-in chat end-to-end after Lovable Cloud finishes starting; account-session setup is currently blocked by paused/starting auth. Main chat, voice-call chat and lobby AI share the repaired endpoint; shared-room AI uses its separate existing Lovable connection and was left unchanged.

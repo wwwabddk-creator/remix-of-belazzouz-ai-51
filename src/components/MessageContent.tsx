@@ -23,6 +23,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { InteractiveAppBuilding, InteractiveAppCard } from "@/components/InteractiveAppCard";
+import { isBuildingInteractiveApp, isInteractiveHtml } from "@/lib/interactive-app";
 
 
 function pickDefaultVoice(targetLang: string): SpeechSynthesisVoice | null {
@@ -189,6 +191,8 @@ export function MessageContent({
   const [speaking, setSpeaking] = useState(false);
   const [vote, setVote] = useState<"up" | "down" | null>(null);
   const parts = splitFences(content);
+  const building = canPreview && isBuildingInteractiveApp(content);
+  const rawInteractiveApp = canPreview && !building && parts.length === 1 && parts[0]?.kind === "text" && isInteractiveHtml(content);
 
   const copy = async () => {
     try { await navigator.clipboard.writeText(content); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch {/* ignore */}
@@ -206,9 +210,17 @@ export function MessageContent({
   return (
     <div className="group/msg relative">
       <div className="leading-relaxed">
-        {parts.map((p, idx) =>
+        {building ? (
+          <InteractiveAppBuilding lang={lang} />
+        ) : rawInteractiveApp ? (
+          <InteractiveAppCard code={content} lang={lang} isVip={isVip} onUpgrade={onUpgrade} />
+        ) : parts.map((p, idx) =>
           p.kind === "code" ? (
-            <CodeBlock key={idx} code={p.value} language={p.lang} lang={lang} canPreview={canPreview} isVip={isVip} onUpgrade={onUpgrade} />
+            canPreview && isInteractiveHtml(p.value, p.lang) ? (
+              <InteractiveAppCard key={idx} code={p.value} lang={lang} isVip={isVip} onUpgrade={onUpgrade} />
+            ) : (
+              <CodeBlock key={idx} code={p.value} language={p.lang} lang={lang} canPreview={canPreview} isVip={isVip} onUpgrade={onUpgrade} />
+            )
           ) : (
             <span key={idx}>
               {formatForRender(p.value).map((seg, i) => {

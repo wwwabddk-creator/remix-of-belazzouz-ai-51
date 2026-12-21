@@ -30,6 +30,7 @@ import { AttachmentButton, type Attachment } from "@/components/AttachmentButton
 import { AttachmentPreview } from "@/components/AttachmentPreview";
 import { MessageContent } from "@/components/MessageContent";
 import { VoiceCallModal } from "@/components/VoiceCallModal";
+import { compactInteractiveAppHistory, isBuildingInteractiveApp } from "@/lib/interactive-app";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({ meta: [
@@ -85,7 +86,11 @@ function ChatPage() {
     readVipStatus(user).then(setIsVip).catch(() => setIsVip(false));
   }, [user]);
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
+  useEffect(() => {
+    const latest = messages[messages.length - 1];
+    if (latest?.role === "assistant" && isBuildingInteractiveApp(latest.content)) return;
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
 
   const newChat = () => { setConvId(null); setMessages([]); setSidebarOpen(false); };
 
@@ -246,7 +251,8 @@ function ChatPage() {
       const personaWithMem = [
         persona ? `\n\n${persona}` : "",
       ].join("").trim();
-      const iter = (await streamFn({ data: { messages: next, lang, mode, tone, customTone, persona: personaWithMem ? personaWithMem.slice(0, 500) : undefined, webContext: search.summary || undefined, webConfidence: (search as { confidence?: number }).confidence, webProviders: (search as { providersUsed?: string[] }).providersUsed }, signal: abortRef.current?.signal })) as AsyncIterable<{ delta?: string }>;
+      const history = compactInteractiveAppHistory(next, lang);
+      const iter = (await streamFn({ data: { messages: history, lang, mode, tone, customTone, persona: personaWithMem ? personaWithMem.slice(0, 500) : undefined, webContext: search.summary || undefined, webConfidence: (search as { confidence?: number }).confidence, webProviders: (search as { providersUsed?: string[] }).providersUsed }, signal: abortRef.current?.signal })) as AsyncIterable<{ delta?: string }>;
       let acc = "";
       for await (const chunk of iter) {
         if (abortRef.current?.signal.aborted) break;

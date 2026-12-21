@@ -51,6 +51,15 @@ it("streams VIP chat through Lovable without a Google key, preserving memory and
   expect(result.text).toContain("data: [DONE]");
 });
 
+it("instructs Gemini to build single-file responsive apps with graphics, sound, and touch controls", async () => {
+  const result = await captureChat();
+  expect(result.system).toContain("one complete HTML file");
+  expect(result.system).toContain("Canvas for 2D games or Three.js");
+  expect(result.system).toContain("Web Audio API sound effects");
+  expect(result.system).toContain("large touch controls");
+  expect(result.system).toContain("fully responsive to phone screens");
+});
+
 it("does not inject VIP memory or custom tone for free accounts", async () => {
   state.vip = false;
   const result = await captureChat();
