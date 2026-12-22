@@ -31,6 +31,7 @@ import { AttachmentPreview } from "@/components/AttachmentPreview";
 import { MessageContent } from "@/components/MessageContent";
 import { VoiceCallModal } from "@/components/VoiceCallModal";
 import { compactInteractiveAppHistory, isBuildingInteractiveApp } from "@/lib/interactive-app";
+import { imageOnlyPrompt, MAX_CHAT_IMAGES, readImageAttachments, withChatImages } from "@/lib/chat-images";
 
 export const Route = createFileRoute("/chat")({
   head: () => ({ meta: [
@@ -98,9 +99,9 @@ function ChatPage() {
     setConvId(id);
     setSidebarOpen(false);
     const { data } = await supabase
-      .from("messages").select("role,content")
+      .from("messages").select("role,content,attachments")
       .eq("conversation_id", id).order("created_at", { ascending: true });
-    if (data) setMessages(data.map((m) => ({ role: m.role as "user" | "assistant", content: m.content })));
+    if (data) setMessages(data.map((m) => ({ role: m.role as "user" | "assistant", content: m.content, attachments: readImageAttachments(m.attachments) })));
   };
 
   const stop = () => { abortRef.current?.abort(); abortRef.current = null; setBusy(false); };
@@ -109,6 +110,10 @@ function ChatPage() {
     if ((!input.trim() && pending.length === 0) || busy) return;
     const q = input.trim();
     const atts = pending;
+    if (atts.filter((a) => a.type.startsWith("image/")).length > MAX_CHAT_IMAGES) {
+      toast.warning(lang === "ar" ? "أرسل حتى 4 صور في الرسالة الواحدة." : "Send up to 4 images per message.");
+      return;
+    }
     if (!user) return;
     try {
       const quota = await consumeUserMessage(user);
@@ -234,24 +239,24 @@ function ChatPage() {
     if (user) {
       try {
         if (!activeId) {
-          const title = q.length > 60 ? q.slice(0, 60) + "…" : q;
+          const title = q ? q.length > 60 ? q.slice(0, 60) + "…" : q : lang === "ar" ? "تحليل صورة" : "Image analysis";
           const ins = await supabase.from("conversations").insert({ user_id: user.id, title }).select("id").single();
           if (ins.data) { activeId = ins.data.id; setConvId(activeId); }
         }
         if (activeId) {
-          await supabase.from("messages").insert({ conversation_id: activeId, user_id: user.id, role: "user", content: q });
+          await supabase.from("messages").insert({ conversation_id: activeId, user_id: user.id, role: "user", content: q || (attachedImage ? imageOnlyPrompt(lang) : userMsg.content), attachments: atts.map(({ url, name, type, size }) => ({ url, name, type, size })) });
         }
       } catch { /* best-effort */ }
     }
 
     try {
       // Live online verification — runs in parallel with stream prep
-      const searchPromise = searchFn({ data: { q } }).catch(() => ({ results: [] as WebSearchResult[], summary: "" }));
+      const searchPromise = attachedImage ? Promise.resolve({ results: [] as WebSearchResult[], summary: "" }) : searchFn({ data: { q } }).catch(() => ({ results: [] as WebSearchResult[], summary: "" }));
       const search = await searchPromise;
       const personaWithMem = [
         persona ? `\n\n${persona}` : "",
       ].join("").trim();
-      const history = compactInteractiveAppHistory(next, lang);
+      const history = await withChatImages(compactInteractiveAppHistory(next, lang), next, lang, supabase.storage.from("uploads").getPublicUrl(`${user.id}/`).data.publicUrl);
       const iter = (await streamFn({ data: { messages: history, lang, mode, tone, customTone, persona: personaWithMem ? personaWithMem.slice(0, 500) : undefined, webContext: search.summary || undefined, webConfidence: (search as { confidence?: number }).confidence, webProviders: (search as { providersUsed?: string[] }).providersUsed }, signal: abortRef.current?.signal })) as AsyncIterable<{ delta?: string }>;
       let acc = "";
       for await (const chunk of iter) {
@@ -418,7 +423,7 @@ function ChatPage() {
             </div>
 
             <div className="mt-2 flex items-end gap-2 rounded-2xl border border-border bg-card/60 p-2 backdrop-blur">
-              <AttachmentButton onUploaded={(atts) => setPending((cur) => [...cur, ...atts])} disabled={busy} isSubscriber={isSubscriber} />
+              <AttachmentButton onUploaded={(atts) => setPending((cur) => [...cur, ...atts])} disabled={busy} isSubscriber={isSubscriber} prepareForAnalysis />
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
                   <div className="self-start rounded-full border border-border bg-background/50 px-2.5 py-1 text-muted-foreground">

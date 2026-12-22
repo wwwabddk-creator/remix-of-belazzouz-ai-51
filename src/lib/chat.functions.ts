@@ -1,7 +1,8 @@
 import { supabase } from "@/integrations/supabase/client";
+import type { ChatImageMessage } from "./chat-images";
 
 type ChatInput = {
-  messages: { role: "user" | "assistant"; content: string }[];
+  messages: ChatImageMessage[];
   lang?: "en" | "ar";
   weather?: string;
   persona?: string;

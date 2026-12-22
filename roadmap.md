@@ -1,3 +1,8 @@
+# Image analysis
+- [ ] Send attached images to the approved chat model with OCR and question-aware analysis instructions.
+- [ ] Prepare large images while preserving aspect ratio and text clarity; retain attachment references for follow-up chats.
+- [ ] Verify image-only, image questions, follow-ups, invalid payload handling, and large-image preparation.
+
 # Interactive mini apps
 - [ ] Hide streaming app code behind a building card and stop per-chunk scrolling during app construction.
 - [ ] Show completed apps as live previews with optional code, phone fullscreen, close control, and browser-back handling.
